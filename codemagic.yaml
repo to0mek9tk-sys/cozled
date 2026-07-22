@@ -1,0 +1,61 @@
+workflows:
+  ios-simulator-test:
+    name: iOS Simulator Test
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          xcodegen generate
+      - name: Build for simulator
+        script: |
+          xcodebuild \
+            -project CozyLED.xcodeproj \
+            -scheme CozyLED \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package simulator app
+        script: |
+          cd build/Build/Products/Debug-iphonesimulator
+          zip -r "$CM_BUILD_DIR/CozyLED-Simulator.app.zip" CozyLED.app
+    artifacts:
+      - CozyLED-Simulator.app.zip
+      - build/Build/Products/Debug-iphonesimulator/CozyLED.app
+
+  ios-signed-ipa:
+    name: Signed iOS IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: development
+        bundle_identifier: pl.cozyled.app
+    scripts:
+      - name: Install tools
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          xcodegen generate
+      - name: Set up code signing
+        script: |
+          xcode-project use-profiles
+      - name: Build IPA
+        script: |
+          xcode-project build-ipa \
+            --project "CozyLED.xcodeproj" \
+            --scheme "CozyLED"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
